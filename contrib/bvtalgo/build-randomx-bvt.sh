@@ -9,7 +9,8 @@ cd $D && git fetch -q && git checkout -q $C
 grep -q 'RANDOMX_ARGON_SALT         "BVTALGO-CPU\\x01"' src/configuration.h || sed -i 's|RANDOMX_ARGON_SALT         "RandomX\\x03"|RANDOMX_ARGON_SALT         "BVTALGO-CPU\\x01"|' src/configuration.h
 grep -q 'BVTALGO-CPU' src/configuration.h || { echo "salt edit failed"; exit 1; }
 mkdir -p build && cd build && cmake -DCMAKE_BUILD_TYPE=Release .. >/dev/null && make -j"$(nproc)" randomx >/dev/null
-nm -g --defined-only librandomx.a | awk 'NF==3{print $3}' | sort -u | awk '{print $1, "bvt_"$1}' > bvt_syms.map
-objcopy --redefine-syms=bvt_syms.map librandomx.a librandomx_bvt.a
+rm -rf one && mkdir one && (cd one && ar x ../librandomx.a && ld -r -o randomx_all.o *.o)   # one object: every internal reference is bound here
+nm -g --defined-only one/randomx_all.o | awk 'NF==3{print $3}' | sort -u | awk '{print $1, "bvt_"$1}' > bvt_syms.map
+objcopy --redefine-syms=bvt_syms.map one/randomx_all.o one/randomx_all_bvt.o && rm -f librandomx_bvt.a && ar rcs librandomx_bvt.a one/randomx_all_bvt.o
 sed 's/randomx_/bvt_randomx_/g; s/\bRANDOMX_H\b/RANDOMX_BVT_H/' ../src/randomx.h > randomx_bvt.h
 echo "RandomX-BVT ready: $PWD/librandomx_bvt.a ($(nm -g --defined-only librandomx_bvt.a | grep -c ' bvt_randomx_') API symbols)"
