@@ -674,6 +674,16 @@ libbitvault_consensus_a_SOURCES = \
   crypto/ethash_wrapper.cpp \
   crypto/versahash.cpp \
   crypto/randomx.cpp \
+  crypto/randomx_bvt.cpp \
+  crypto/x11.cpp \
+  crypto/kawpow_bvt.cpp \
+  crypto/bvtkawpow/lib/ethash/ethash.cpp \
+  crypto/bvtkawpow/lib/ethash/managed.cpp \
+  crypto/bvtkawpow/lib/ethash/primes.cpp \
+  crypto/bvtkawpow/lib/ethash/progpow.cpp \
+  crypto/bvtkawpow/lib/keccak/keccak.cpp \
+  crypto/bvtkawpow/lib/keccak/keccakf1600.cpp \
+  crypto/bvtkawpow/lib/keccak/keccakf800.cpp \
   crypto/equihash_bv.cpp \
   crypto/kheavyhash.cpp \
   crypto/poh.cpp \
@@ -1214,4 +1224,4 @@ include Makefile.qttest.include
 endif
 
 include Makefile.univalue.include
-LIBS += /usr/local/lib/librandomx.a -lpthread
+LIBS += /usr/local/lib/librandomx.a $(HOME)/bvtalgo-deps/randomx-bvt/build/librandomx_bvt.a $(HOME)/liboqs/build/lib/liboqs.a -lcrypto -lpthread

@@ -4,6 +4,7 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 #include <pow.h>
+#include <algorithm>
 #include <logging.h>
 #include <arith_uint256.h>
 #include <chain.h>
@@ -321,15 +322,37 @@ static unsigned int BVTNextWorkASERT(const CBlockIndex* pindexLast, const Consen
 // behaviour, targeting the chain spacing (60s) rather than the per-algo 660s.
 static const int BVT_ASERT_FORK2_HEIGHT = 12600;
 
+// ── BVTALGO lanes ──
+static bool IsBvtAlgoLane(int algo)
+{
+    return algo == ALGO_BVTALGO_CPU || algo == ALGO_BVTALGO_GPU || algo == ALGO_BVTALGO_ASIC;
+}
+
+// Per-algo target spacing = 60s x switched-on algos. Exactly 660 (11 x 60s) until the first lane starts.
+static int64_t BvtAlgoLaneSpacing(const CBlockIndex* pindexLast, const Consensus::Params& params)
+{
+    const int nHeight = pindexLast->nHeight + 1;
+    if (nHeight < std::min({params.BvtAlgoCpuHeight, params.BvtAlgoGpuHeight, params.BvtAlgoAsicHeight})) return 660;
+    int64_t n = 11;
+    if (nHeight >= params.BvtAlgoCpuHeight) n++;
+    if (nHeight >= params.BvtAlgoGpuHeight) n++;
+    if (nHeight >= params.BvtAlgoAsicHeight) n++;
+    return 60 * n;
+}
+
 static unsigned int BVTNextWorkASERT2(const CBlockIndex* pindexLast, const Consensus::Params& params, int algo)
 {
     const arith_uint256 powLimit = UintToArith256(params.powLimit);
     if (!pindexLast || !pindexLast->pprev) return powLimit.GetCompact();
 
-    int64_t spacing = 660;
+    int64_t spacing = BvtAlgoLaneSpacing(pindexLast, params); // BVTALGO: stays 660 until the first lane starts
     const CBlockIndex* anchor = BVTFindPrevBlockForAlgo(pindexLast, algo, 100000);
     const CBlockIndex* ref = nullptr;
     if (anchor && anchor->pprev) ref = BVTFindPrevBlockForAlgo(anchor->pprev, algo, 100000);
+    if (IsBvtAlgoLane(algo)) { // BVTALGO: a new lane starts from its own initial difficulty, never another algo's
+        if (!anchor) return InitialDifficulty(params, algo);
+        if (!ref) return anchor->nBits;
+    }
     if (!anchor || !ref) { anchor = pindexLast; ref = pindexLast->pprev; spacing = 60; }
 
     arith_uint256 anchorTarget;

@@ -15,7 +15,7 @@
 /* #undef CHAR_EQUALS_INT8 */
 
 /* Version Build */
-#define CLIENT_VERSION_BUILD 2
+#define CLIENT_VERSION_BUILD 15
 
 /* Version is release */
 #define CLIENT_VERSION_IS_RELEASE true
@@ -73,7 +73,7 @@
 #define HAVE_BUILTIN_CLZLL 1
 
 /* Define if you have a working __builtin_mul_overflow */
-#define HAVE_BUILTIN_MUL_OVERFLOW 1
+/* #undef HAVE_BUILTIN_MUL_OVERFLOW */
 
 /* Define to 1 if you have the <byteswap.h> header file. */
 #define HAVE_BYTESWAP_H 1
@@ -356,7 +356,7 @@
 #define PACKAGE_NAME "BitVault Core"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "BitVault Core 8.26.2"
+#define PACKAGE_STRING "BitVault Core 8.26.15"
 
 /* Define to the one symbol short name of this package. */
 #define PACKAGE_TARNAME "bitvault"
@@ -365,7 +365,7 @@
 #define PACKAGE_URL "https://bitvault.org/"
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION "8.26.2"
+#define PACKAGE_VERSION "8.26.15"
 
 /* Define to necessary symbol if this constant uses a non-standard name on
    your system. */

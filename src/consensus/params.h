@@ -184,6 +184,11 @@ struct Params {
     int64_t algoSwapChangeTarget;
 
     uint32_t nOdoShapechangeInterval;
+    // BVTALGO lanes: each lane is off until its start height. Default = off (mainnet and testnet unchanged).
+    int BvtAlgoCpuHeight{0x7fffffff};
+    int BvtAlgoGpuHeight{0x7fffffff};
+    int BvtAlgoAsicHeight{0x7fffffff};
+    uint32_t nBvtAlgoCpuKeyInterval{7 * 24 * 60 * 60}; // CPU lane key changes every 7 days
     /** The best chain should have at least this much work */
     uint256 nMinimumChainWork;
     /** By default assume that the signatures in ancestors of this block are valid */

@@ -272,6 +272,9 @@ arith_uint256 GetBlockProof(const CBlockIndex& block)
     } else {
         // Compute the geometric mean across all active algos
         arith_uint256 bnAvgTarget(1);
+        int nActiveAlgos = 0; // BVTALGO: exactly 11 until the first lane starts
+        for (int i = 0; i < NUM_ALGOS_IMPL; i++)
+            if (IsAlgoActive(block.pprev, params, i)) nActiveAlgos++;
 
         for (int i = 0; i < NUM_ALGOS_IMPL; i++) {
             if (!IsAlgoActive(block.pprev, params, i))
@@ -286,7 +289,7 @@ arith_uint256 GetBlockProof(const CBlockIndex& block)
             // Instead of multiplying them all together and then taking the
             // nth root at the end, take the roots individually then multiply so
             // that all intermediate values fit in 256-bit integers.
-            bnAvgTarget *= bnTarget.ApproxNthRoot(NUM_ALGOS);
+            bnAvgTarget *= bnTarget.ApproxNthRoot(nActiveAlgos);
         }
         arith_uint256 bnRes = (~bnAvgTarget / (bnAvgTarget + 1)) + 1;
         // scale

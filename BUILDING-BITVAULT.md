@@ -19,6 +19,12 @@ git clone https://github.com/open-quantum-safe/liboqs ~/liboqs && cd ~/liboqs &&
 mkdir build && cd build && cmake -DBUILD_SHARED_LIBS=OFF .. && make -j"$(nproc)"
 ```
 
+## 3b. RandomX-BVT (bvtalgo-cpu lane, from v8.26.15)
+```
+bash contrib/bvtalgo/build-randomx-bvt.sh
+```
+Builds `~/bvtalgo-deps/randomx-bvt/build/librandomx_bvt.a` and `randomx_bvt.h` (the paths `src/Makefile.am` expects). The X11 and KawPoW-BVT engines for the other two lanes are inside `src/crypto/`.
+
 ## 4. BitVault Core
 ```
 ./autogen.sh

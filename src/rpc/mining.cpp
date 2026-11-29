@@ -952,7 +952,7 @@ static RPCHelpMan getblocktemplate()
                     if (a >= 0 && a < NUM_ALGOS) algoCounts[a]++;
                 }
                 int adaptiveAlgo = GetAdaptiveAlgo(pTip->nHeight, algoCounts);
-                if (request.params[1].isNull() && adaptiveAlgo >= 0 && adaptiveAlgo < NUM_ALGOS) {  // BVT_TEMPLATE_ALGO: a requested algorithm is honoured
+                if (request.params[1].isNull() && adaptiveAlgo >= 0 && adaptiveAlgo < NUM_ALGOS && IsAlgoActive(pTip, active_chainstate.m_chainman.GetConsensus(), adaptiveAlgo)) {  // BVT_TEMPLATE_ALGO: a requested algorithm is honoured
                     algo = adaptiveAlgo;
                 }
             }

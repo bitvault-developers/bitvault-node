@@ -14,6 +14,9 @@
 #include <crypto/equihash_bv.h>
 #include <crypto/versahash.h>
 #include <crypto/kheavyhash.h>
+#include <crypto/x11.h>
+#include <crypto/randomx_bvt.h>
+#include <crypto/kawpow_bvt.h>
 #include <crypto/scrypt.h>
 #include <consensus/consensus.h>
 #include <chainparams.h>
@@ -53,8 +56,21 @@ int CBlockHeader::GetAlgo() const
             return ALGO_VERSAHASH;
         case BLOCK_VERSION_KHEAVYHASH:
             return ALGO_KHEAVYHASH;
+        case BLOCK_VERSION_BVTALGO_CPU:
+            return ALGO_BVTALGO_CPU;
+        case BLOCK_VERSION_BVTALGO_GPU:
+            return ALGO_BVTALGO_GPU;
+        case BLOCK_VERSION_BVTALGO_ASIC:
+            return ALGO_BVTALGO_ASIC;
     }
     return ALGO_UNKNOWN;
+}
+
+// BVTALGO: the CPU lane key changes every nBvtAlgoCpuKeyInterval seconds (7 days on mainnet), like Odo's shape change.
+uint32_t BvtAlgoCpuKey(const Consensus::Params& params, uint32_t nTime)
+{
+    const uint32_t interval = params.nBvtAlgoCpuKeyInterval ? params.nBvtAlgoCpuKeyInterval : 7 * 24 * 60 * 60;
+    return nTime - nTime % interval;
 }
 
 uint32_t OdoKey(const Consensus::Params& params, uint32_t nTime)
@@ -151,6 +167,26 @@ uint256 CBlockHeader::GetPoWAlgoHash(const Consensus::Params& params) const
             memcpy(compact + 72, (const unsigned char*)&nNonce, 4);
             return HashOdo(compact, compact + 80, key);
         }
+        case ALGO_BVTALGO_ASIC: // BVTALGO: standard X11 over the 80-byte base header, so stock X11 ASICs work
+        {
+            DataStream ss{};
+            ss << nVersion << hashPrevBlock << hashMerkleRoot << nTime << nBits << nNonce;
+            uint256 h;
+            HashX11Raw(reinterpret_cast<const unsigned char*>(ss.data()), ss.size(), h.begin());
+            return h;
+        }
+        case ALGO_BVTALGO_CPU: // BVTALGO: RandomX with BVT-only settings over the 80-byte base header
+        {
+            DataStream ss{};
+            ss << nVersion << hashPrevBlock << hashMerkleRoot << nTime << nBits << nNonce;
+            return BvtAlgoCpuHash(reinterpret_cast<const unsigned char*>(ss.data()), ss.size(), BvtAlgoCpuKey(params, nTime));
+        }
+        case ALGO_BVTALGO_GPU: // BVTALGO: KawPoW with BVT-only padding; the nonce is kept out of the header hash
+        {
+            DataStream ss{};
+            ss << nVersion << hashPrevBlock << hashMerkleRoot << nTime << nBits;
+            return BvtAlgoGpuHash(reinterpret_cast<const unsigned char*>(ss.data()), nNonce, nTime);
+        }
         case ALGO_UNKNOWN:
             // This block will be rejected anyway, but returning an always-invalid
             // PoW hash will allow it to be rejected sooner.
@@ -204,6 +240,12 @@ std::string GetAlgoName(int Algo)
             return std::string("versahash");
         case ALGO_KHEAVYHASH:
             return std::string("kheavyhash");
+        case ALGO_BVTALGO_CPU:
+            return std::string("bvtalgo-cpu");
+        case ALGO_BVTALGO_GPU:
+            return std::string("bvtalgo-gpu");
+        case ALGO_BVTALGO_ASIC:
+            return std::string("bvtalgo-asic");
     }
     return std::string("unknown");
 }
@@ -232,5 +274,11 @@ int GetAlgoByName(std::string strAlgo, int fallback)
         return ALGO_VERSAHASH;
     else if (strAlgo == "kheavyhash")
         return ALGO_KHEAVYHASH;
+    else if (strAlgo == "bvtalgo-cpu")
+        return ALGO_BVTALGO_CPU;
+    else if (strAlgo == "bvtalgo-gpu")
+        return ALGO_BVTALGO_GPU;
+    else if (strAlgo == "bvtalgo-asic")
+        return ALGO_BVTALGO_ASIC;
     return fallback;
 }

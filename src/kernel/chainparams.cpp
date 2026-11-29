@@ -115,7 +115,7 @@ public:
 
         // ----- CUSTOM HALVING INTERVAL -----
         consensus.nSubsidyHalvingInterval = 5259600; // 10 years (60s blocks)
-        consensus.nBVTReward3Height = 43077; // BVT_REWARD3: 3 BVT per block from the first block after launch
+        consensus.nBVTReward3Height = 52500; // BVT_REWARD3: 3 BVT per block from block 52500 (blocks before it paid 3,000 BVT + bonus)
 
         // ----- BITVAULT MAINNET ACTIVATION HEIGHTS -----
         consensus.BIP34Height = 1;
@@ -166,6 +166,14 @@ public:
         consensus.multiAlgoTargetSpacingV4 = 60*11; // NUM_ALGOS * 60 sec
         consensus.nAveragingTargetTimespan = consensus.nAveragingInterval * consensus.multiAlgoTargetSpacing;
         consensus.nAveragingTargetTimespanV4 = consensus.nAveragingInterval * consensus.multiAlgoTargetSpacingV4;
+        // BVTALGO on mainnet: all three lanes switch on at block 50164 (every node must run 8.26.15+ before then)
+        consensus.BvtAlgoCpuHeight = 50164;
+        consensus.BvtAlgoGpuHeight = 50164;
+        consensus.BvtAlgoAsicHeight = 50164;
+        // Starting difficulty per lane, as if this much hash were mining (ASERT corrects from there, half-life 1 hour)
+        consensus.initialTarget[11] = uint256S("0x000000ffa71ee641f3127e91ff3e435a958205cbfc155c92d0f55ab3779b6af7"); // bvtalgo-cpu: 20 kH/s, about one i9-14900K
+        consensus.initialTarget[12] = uint256S("0x000000001a2dc9003b2e997221caacac601c6ab3ff96bdc8c3420b32a84a81c8"); // bvtalgo-gpu: 50 MH/s, about two RTX 5060 Ti
+        consensus.initialTarget[13] = uint256S("0x00000000000000db9aa60b041968e93c5d47a073c00f55dae5ed0d64e915d422"); // bvtalgo-asic: 100 TH/s, well under one X11 ASIC
         consensus.nMaxAdjustDown = 40;
         consensus.nMaxAdjustUp = 20;
         consensus.nMaxAdjustDownV3 = 16;
@@ -624,6 +632,10 @@ public:
         consensus.nIntervalRe = consensus.nTargetTimespanRe / consensus.nTargetSpacingRe;
         consensus.nAveragingInterval = 10;
         consensus.multiAlgoTargetSpacing = 1*11; // NUM_ALGOS_IMPL * 1 sec
+        consensus.BvtAlgoCpuHeight = 150;       // BVTALGO test chain: CPU lane on from block 150
+        consensus.BvtAlgoAsicHeight = 150;      // BVTALGO test chain: ASIC lane on from block 150
+        consensus.BvtAlgoGpuHeight = 150;       // BVTALGO test chain: GPU lane on from block 150
+        consensus.nBvtAlgoCpuKeyInterval = 600; // BVTALGO test chain: CPU key changes every 10 minutes
         consensus.multiAlgoTargetSpacingV4 = 1*11; // NUM_ALGOS_IMPL * 1 sec
         consensus.nAveragingTargetTimespan = consensus.nAveragingInterval * consensus.multiAlgoTargetSpacing;
         consensus.nAveragingTargetTimespanV4 = consensus.nAveragingInterval * consensus.multiAlgoTargetSpacingV4;

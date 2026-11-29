@@ -1788,6 +1788,16 @@ CAmount GetBlockSubsidy(int nHeight, const Consensus::Params& consensusParams, i
     return nSubsidy;
 }
 
+// BVTALGO: a lane is on from its start height (height of the block being checked)
+static bool BvtAlgoLaneActive(const CBlockIndex* pindexPrev, const Consensus::Params& consensus, int algo)
+{
+    const int nHeight = pindexPrev ? pindexPrev->nHeight + 1 : 0;
+    if (algo == ALGO_BVTALGO_CPU) return nHeight >= consensus.BvtAlgoCpuHeight;
+    if (algo == ALGO_BVTALGO_GPU) return nHeight >= consensus.BvtAlgoGpuHeight;
+    if (algo == ALGO_BVTALGO_ASIC) return nHeight >= consensus.BvtAlgoAsicHeight;
+    return false;
+}
+
 bool IsAlgoActive(const CBlockIndex* pindexPrev, const Consensus::Params& consensus, int algo)
 {
     // All algos always active
@@ -1801,7 +1811,8 @@ bool IsAlgoActive(const CBlockIndex* pindexPrev, const Consensus::Params& consen
         || algo == ALGO_ETHASH
         || algo == ALGO_EQUIHASH
         || algo == ALGO_VERSAHASH
-        || algo == ALGO_KHEAVYHASH;
+        || algo == ALGO_KHEAVYHASH
+        || BvtAlgoLaneActive(pindexPrev, consensus, algo); // BVTALGO lanes switch on at their own height
 }
 
 CoinsViews::CoinsViews(DBParams db_params, CoinsViewOptions options)
@@ -4125,6 +4136,9 @@ static bool ContextualCheckBlockHeader(const CBlockHeader& block, BlockValidatio
     // Check proof of work
     const Consensus::Params& consensusParams = chainman.GetConsensus();
     int algo = block.GetAlgo();
+    // BVT_ALGOLOCK: reject unknown algos and lanes that are not switched on at this height
+    if (!IsAlgoActive(pindexPrev, consensusParams, algo))
+        return state.Invalid(BlockValidationResult::BLOCK_INVALID_HEADER, "bad-algo", strprintf("algo %d is not active at height %d", algo, nHeight));
     unsigned int nBitsExpected = GetNextWorkRequired(pindexPrev, &block, consensusParams, algo);
     
     // Debug logging for early blocks

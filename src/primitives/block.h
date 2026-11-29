@@ -27,6 +27,9 @@ enum {
     ALGO_RANDOMX  = 8,
     ALGO_VERSAHASH = 9,
     ALGO_KHEAVYHASH = 10,
+    ALGO_BVTALGO_CPU = 11,  // BVTALGO CPU lane: RandomX-BVT
+    ALGO_BVTALGO_GPU = 12,  // BVTALGO GPU lane: KawPoW-BVT
+    ALGO_BVTALGO_ASIC = 13, // BVTALGO ASIC lane: X11
     NUM_ALGOS_IMPL };
 
 const int NUM_ALGOS = NUM_ALGOS_IMPL;
@@ -48,6 +51,9 @@ enum {
     BLOCK_VERSION_RANDOMX        = (16 << 8),
     BLOCK_VERSION_VERSAHASH      = (18 << 8),
     BLOCK_VERSION_KHEAVYHASH    = (20 << 8),
+    BLOCK_VERSION_BVTALGO_CPU   = (22 << 8),
+    BLOCK_VERSION_BVTALGO_GPU   = (24 << 8),
+    BLOCK_VERSION_BVTALGO_ASIC  = (26 << 8),
 };
 
 std::string GetAlgoName(int Algo);
@@ -80,6 +86,12 @@ inline int GetVersionForAlgo(int algo)
             return BLOCK_VERSION_VERSAHASH;
         case ALGO_KHEAVYHASH:
             return BLOCK_VERSION_KHEAVYHASH;
+        case ALGO_BVTALGO_CPU:
+            return BLOCK_VERSION_BVTALGO_CPU;
+        case ALGO_BVTALGO_GPU:
+            return BLOCK_VERSION_BVTALGO_GPU;
+        case ALGO_BVTALGO_ASIC:
+            return BLOCK_VERSION_BVTALGO_ASIC;
         default:
             assert(false);
             return 0;
@@ -87,6 +99,7 @@ inline int GetVersionForAlgo(int algo)
 }
 
 uint32_t OdoKey(const Consensus::Params& params, uint32_t nTime);
+uint32_t BvtAlgoCpuKey(const Consensus::Params& params, uint32_t nTime); // BVTALGO: CPU key period start
 
 /** Nodes collect new transactions into a block, hash them into a hash tree,
  * and scan through nonce values to make the block's hash satisfy proof-of-work

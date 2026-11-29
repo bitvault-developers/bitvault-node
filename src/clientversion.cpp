@@ -29,7 +29,7 @@
 #endif
 
 //! git will put "#define GIT_COMMIT_ID ..." on the next line inside archives. 
-#define GIT_COMMIT_ID "67095d1de878bdd50f8c9de751d937080764f6c4"
+#define GIT_COMMIT_ID "c9f984fdd02806e779bd2c7c77c3e98c5572d358"
 
 #ifdef BUILD_GIT_TAG
     #define BUILD_DESC BUILD_GIT_TAG
