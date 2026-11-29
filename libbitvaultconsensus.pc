@@ -5,6 +5,6 @@ includedir=${prefix}/include
 
 Name: BitVault Core consensus library
 Description: Library for the BitVault consensus protocol.
-Version: 8.26.2
+Version: 8.26.15
 Libs: -L${libdir} -lbitvaultconsensus
 Cflags: -I${includedir}
