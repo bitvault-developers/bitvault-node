@@ -1224,4 +1224,4 @@ include Makefile.qttest.include
 endif
 
 include Makefile.univalue.include
-LIBS += /usr/local/lib/librandomx.a -Wl,--whole-archive $(HOME)/bvtalgo-deps/randomx-bvt/build/librandomx_bvt.a -Wl,--no-whole-archive $(HOME)/liboqs/build/lib/liboqs.a -lcrypto -lpthread
+LIBS += /usr/local/lib/librandomx.a $(HOME)/bvtalgo-deps/randomx-bvt/build/librandomx_bvt.a $(HOME)/liboqs/build/lib/liboqs.a -lcrypto -lpthread
