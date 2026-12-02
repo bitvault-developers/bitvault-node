@@ -382,9 +382,107 @@ static unsigned int BVTNextWorkASERT2(const CBlockIndex* pindexLast, const Conse
     }
     if (next == 0) next = 1;
     if (next > powLimit) next = powLimit;
-    LogPrintf("ASERT2 h=%d algo=%d tipAlgo=%d mode=%s tdiff=%d out=%08x\n",
+    LogPrint(BCLog::VALIDATION, "ASERT2 h=%d algo=%d tipAlgo=%d mode=%s tdiff=%d out=%08x\n",
               pindexLast->nHeight + 1, algo, pindexLast->GetAlgo(), spacing == 60 ? "chain" : "algo",
               (int)timeDiff, next.GetCompact());
+    return next.GetCompact();
+}
+
+// ── BVT_V16 (8.26.16): per-algorithm difficulty ───────────────────────────────────────────────────────────────
+// Before 8.26.16 the difficulty code looked blocks up with CBlockIndex::GetAlgo(), which reports every block below
+// height 145,000 as scrypt. So all the classic algorithms shared one difficulty taken from the chain tip ("chain mode"),
+// scrypt targeted 60 s x algos per CHAIN block, and the bvtalgo lanes never left their starting difficulty. The
+// difficulty of the next block also depended only on past blocks, so if the miners left, it never came down: the chain
+// stalled (30 Nov 2026). From activation:
+//  1. each algorithm finds its own previous blocks by the real algorithm in the block version (consensus PoW already
+//     uses it), and targets one block per 60 s x active algos;
+//  2. an algorithm with no block for over 1 hour gets easier: x2 at 1 hour, then x2 for every further 30 minutes, never
+//     easier than its starting difficulty. This uses the new block's own timestamp, which can be at most 10 minutes
+//     ahead of real time from activation (BvtMaxFutureBlockTime), so it cannot be gamed by more than that.
+// Block rewards are untouched (they still use CBlockIndex::GetAlgo()).
+static constexpr int64_t BVT_V16_HALFLIFE = 3600;         // ASERT half-life, as before
+static constexpr int64_t BVT_V16_IDLE_START = 3600;       // an algo with no block for 1 hour starts to ease
+static constexpr int64_t BVT_V16_IDLE_STEP = 1800;        // then halves its difficulty every 30 minutes
+static constexpr int BVT_V16_SEARCH_DEPTH = 100000;
+
+bool BvtV16Active(const CBlockIndex* pindexPrev, const Consensus::Params& params)
+{
+    return pindexPrev != nullptr
+        && pindexPrev->nHeight + 1 >= params.BvtV16Height
+        && pindexPrev->GetMedianTimePast() >= params.BvtV16Time;
+}
+
+int64_t BvtMaxFutureBlockTime(const CBlockIndex* pindexPrev, const Consensus::Params& params)
+{
+    return BvtV16Active(pindexPrev, params) ? BVT_V16_MAX_FUTURE_BLOCK_TIME : MAX_FUTURE_BLOCK_TIME;
+}
+
+/** The algorithm a block was really mined with (its version bits), at every height. */
+static int BvtV16BlockAlgo(const CBlockIndex* pindex)
+{
+    CBlockHeader header;
+    header.nVersion = pindex->nVersion;
+    return header.GetAlgo();
+}
+
+static const CBlockIndex* BvtV16PrevOfAlgo(const CBlockIndex* pindex, int algo)
+{
+    for (int i = 0; pindex && i < BVT_V16_SEARCH_DEPTH; ++i, pindex = pindex->pprev) {
+        if (BvtV16BlockAlgo(pindex) == algo) return pindex;
+    }
+    return nullptr;
+}
+
+/** target x 2^(exponent/65536), overflow-safe, never above cap (cap <= powLimit < 2^256). */
+static arith_uint256 BvtV16Scale(arith_uint256 target, int64_t exponent, const arith_uint256& cap)
+{
+    if (exponent >= 0) {
+        const int64_t shifts = exponent >> 16, frac = exponent & 0xFFFF;
+        target += (target >> 17) * arith_uint256((uint64_t)frac);            // x (1 + frac/2^17): linear part, as ASERT2
+        for (int64_t i = 0; i < shifts; ++i) {
+            if (target > (cap >> 1)) return cap;
+            target <<= 1;
+        }
+    } else {
+        const int64_t neg = -exponent, shifts = neg >> 16, frac = neg & 0xFFFF;
+        target -= (target >> 17) * arith_uint256((uint64_t)frac);
+        for (int64_t i = 0; i < shifts && target > 1; ++i) target >>= 1;
+    }
+    if (target == 0) target = 1;
+    return target > cap ? cap : target;
+}
+
+static unsigned int BVTNextWorkV16(const CBlockIndex* pindexLast, const CBlockHeader* pblock, const Consensus::Params& params, int algo)
+{
+    const arith_uint256 powLimit = UintToArith256(params.powLimit);
+    arith_uint256 startTarget;
+    startTarget.SetCompact(InitialDifficulty(params, algo));
+    if (startTarget == 0 || startTarget > powLimit) startTarget = powLimit;
+
+    const CBlockIndex* anchor = BvtV16PrevOfAlgo(pindexLast, algo);       // this algo's last block
+    if (!anchor) return startTarget.GetCompact();                          // never mined: its starting difficulty
+    arith_uint256 next;
+    next.SetCompact(anchor->nBits);
+    if (next == 0 || next > powLimit) next = powLimit;
+
+    // 1. ASERT step from this algo's last two blocks: one block per spacing (60 s x active algos)
+    const int64_t spacing = BvtAlgoLaneSpacing(pindexLast, params);
+    const CBlockIndex* ref = anchor->pprev ? BvtV16PrevOfAlgo(anchor->pprev, algo) : nullptr;
+    int64_t timeDiff = ref ? (int64_t)anchor->nTime - (int64_t)ref->nTime : spacing;
+    timeDiff = std::clamp<int64_t>(timeDiff, 1, BVT_V16_IDLE_START);       // longer gaps are covered by step 2
+    next = BvtV16Scale(next, ((timeDiff - spacing) * 65536) / BVT_V16_HALFLIFE, powLimit);
+
+    // 2. idle easing: no block of this algo for over an hour, judged by the new block's own timestamp
+    int64_t idle = 0, steps = 0;
+    if (pblock) idle = (int64_t)pblock->nTime - (int64_t)anchor->nTime;
+    if (idle > BVT_V16_IDLE_START) {
+        steps = 1 + (idle - BVT_V16_IDLE_START) / BVT_V16_IDLE_STEP;
+        const arith_uint256 cap = next > startTarget ? next : startTarget;  // never harder, never easier than the start
+        next = BvtV16Scale(next, std::min<int64_t>(steps, 256) * 65536, cap);
+    }
+    LogPrint(BCLog::VALIDATION, "BVTV16 h=%d algo=%s anchor=%d ref=%d tdiff=%d idle=%d steps=%d out=%08x\n",
+             pindexLast->nHeight + 1, GetAlgoName(algo), anchor->nHeight, ref ? ref->nHeight : -1,
+             (int)timeDiff, (int)idle, (int)steps, next.GetCompact());
     return next.GetCompact();
 }
 
@@ -393,6 +491,11 @@ unsigned int GetNextWorkRequired(const CBlockIndex* pindexLast, const CBlockHead
     // Genesis block
     if (pindexLast == nullptr)
         return InitialDifficulty(params, algo);
+
+    // BVT_V16: from activation every network uses the per-algorithm difficulty (regtest only with -bvtrealpow)
+    const bool bvt_v16 = BvtV16Active(pindexLast, params);
+    if (bvt_v16 && (!params.fPowAllowMinDifficultyBlocks || params.fBvtV16RealPow))
+        return BVTNextWorkV16(pindexLast, pblock, params, algo);
 
     if (params.fPowAllowMinDifficultyBlocks)
     {

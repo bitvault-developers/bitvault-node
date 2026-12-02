@@ -44,8 +44,8 @@ int64_t UpdateTime(CBlockHeader* pblock, const Consensus::Params& consensusParam
         pblock->nTime = nNewTime;
     }
 
-    // Updating time can change work required on testnet:
-    if (consensusParams.fPowAllowMinDifficultyBlocks) {
+    // Updating time can change work required on testnet, and from 8.26.16 everywhere (idle-algorithm easing, BVT_V16):
+    if (consensusParams.fPowAllowMinDifficultyBlocks || BvtV16Active(pindexPrev, consensusParams)) {
         pblock->nBits = GetNextWorkRequired(pindexPrev, pblock, consensusParams, algo);
     }
 

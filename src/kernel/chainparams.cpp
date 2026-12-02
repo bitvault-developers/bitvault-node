@@ -116,6 +116,10 @@ public:
         // ----- CUSTOM HALVING INTERVAL -----
         consensus.nSubsidyHalvingInterval = 5259600; // 10 years (60s blocks)
         consensus.nBVTReward3Height = 52500; // BVT_REWARD3: 3 BVT per block from block 52500 (blocks before it paid 3,000 BVT + bonus)
+        // BVT_V16 (8.26.16): per-algorithm difficulty from the first block with height >= 60,000 whose parent's median
+        // time past is >= 1796990400 (11 Dec 2026 12:00:00 UTC). Both conditions, never the local clock.
+        consensus.BvtV16Height = 60000;
+        consensus.BvtV16Time = 1796990400;
 
         // ----- BITVAULT MAINNET ACTIVATION HEIGHTS -----
         consensus.BIP34Height = 1;
@@ -686,6 +690,9 @@ public:
         m_assumed_chain_state_size = 0;
 
         // ===== HANDLE COMMAND‑LINE OVERRIDES =====
+        if (opts.bvt_v16_height) consensus.BvtV16Height = *opts.bvt_v16_height;   // BVT_V16
+        if (opts.bvt_v16_time) consensus.BvtV16Time = *opts.bvt_v16_time;         // BVT_V16
+        consensus.fBvtV16RealPow = opts.bvt_real_pow;                            // BVT_V16
         for (const auto& [dep, height] : opts.activation_heights) {
             switch (dep) {
             case Consensus::BuriedDeployment::DEPLOYMENT_SEGWIT:

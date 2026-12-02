@@ -22,6 +22,14 @@ unsigned int GetNextWorkRequiredv3(const CBlockIndex* pindexLast, const CBlockHe
 unsigned int GetNextWorkRequiredv4(const CBlockIndex* pindexLast, const CBlockHeader *pblock, const Consensus::Params&, int algo);
 unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params&);
 
+/** BVT_V16 (8.26.16): per-algorithm difficulty. True when the block after pindexPrev follows the 8.26.16 rules:
+ *  its height is at least BvtV16Height AND pindexPrev's median time past has reached BvtV16Time.
+ *  Both only grow along a chain, so once active it stays active. Never uses the local clock. */
+bool BvtV16Active(const CBlockIndex* pindexPrev, const Consensus::Params& params);
+/** BVT_V16: a block may be at most 10 minutes ahead of the node's clock once 8.26.16 is active (2 hours before). */
+static constexpr int64_t BVT_V16_MAX_FUTURE_BLOCK_TIME = 10 * 60;
+int64_t BvtMaxFutureBlockTime(const CBlockIndex* pindexPrev, const Consensus::Params& params);
+
 /** Check whether a block hash satisfies the proof-of-work requirement specified by nBits */
 bool CheckProofOfWork(uint256 hash, unsigned int nBits, const Consensus::Params&);
 const CBlockIndex* GetLastBlockIndexForAlgo(const CBlockIndex* pindex, const Consensus::Params&, int algo);

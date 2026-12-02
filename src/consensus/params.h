@@ -136,6 +136,12 @@ struct Params {
     // Proof of Authority (PoA) mode – added for BitVault
     bool fPoB = false;
     int64_t nPow80ActivationTime{INT64_MAX}; // BVT_POW80: from this block time, PoW = hash of the 80-byte base header
+    /** BVT_V16 (8.26.16): per-algorithm difficulty, idle-lane easing and a 10-minute future-time limit, from the first
+     *  block whose height is >= BvtV16Height AND whose parent's median time past is >= BvtV16Time (never the local clock). */
+    int BvtV16Height{std::numeric_limits<int>::max()};
+    int64_t BvtV16Time{std::numeric_limits<int64_t>::max()};
+    /** BVT_V16 regtest only (-bvtrealpow): use the real 8.26.16 difficulty once active instead of the easy test difficulty. */
+    bool fBvtV16RealPow{false};
     std::string bvtValidatorPubKey{}; // BVT_POW80: validator public key after the upgrade
     std::vector<CPubKey> authorities;
     std::chrono::seconds PowTargetSpacing() const

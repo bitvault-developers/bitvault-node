@@ -42,6 +42,9 @@ void ReadSigNetArgs(const ArgsManager& args, CChainParams::SigNetOptions& option
 void ReadRegTestArgs(const ArgsManager& args, CChainParams::RegTestOptions& options)
 {
     if (auto value = args.GetBoolArg("-fastprune")) options.fastprune = *value;
+    if (auto value = args.GetIntArg("-bvtv16height")) options.bvt_v16_height = static_cast<int>(*value);   // BVT_V16
+    if (auto value = args.GetIntArg("-bvtv16time")) options.bvt_v16_time = *value;                        // BVT_V16
+    if (auto value = args.GetBoolArg("-bvtrealpow")) options.bvt_real_pow = *value;                      // BVT_V16
 
     for (const std::string& arg : args.GetArgs("-testactivationheight")) {
         const auto found{arg.find('@')};

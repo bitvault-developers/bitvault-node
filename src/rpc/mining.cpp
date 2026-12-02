@@ -489,6 +489,18 @@ static RPCHelpMan generateblock()
     };
 }
 
+/** BVT_V16: difficulty of a compact target, the usual way (1.0 = 0x1d00ffff). */
+static double BvtDifficultyFromBits(uint32_t nBits)
+{
+    int nShift = (nBits >> 24) & 0xff;
+    const uint32_t mantissa = nBits & 0x00ffffff;
+    if (mantissa == 0) return 0.0;
+    double dDiff = (double)0x0000ffff / (double)mantissa;
+    while (nShift < 29) { dDiff *= 256.0; nShift++; }
+    while (nShift > 29) { dDiff /= 256.0; nShift--; }
+    return dDiff;
+}
+
 static RPCHelpMan getmininginfo()
 {
     return RPCHelpMan{"getmininginfo",
@@ -520,6 +532,20 @@ static RPCHelpMan getmininginfo()
                                 {RPCResult::Type::NUM, "skein", /*optional=*/true, "Skein network hashrate"},
                                 {RPCResult::Type::NUM, "qubit", /*optional=*/true, "Qubit network hashrate"},
                                 {RPCResult::Type::NUM, "odo", /*optional=*/true, "Odocrypt network hashrate"},
+                            }},
+                        {RPCResult::Type::OBJ_DYN, "next_work", "BVT_V16: target the next block of each active algorithm must meet (exactly as the node checks it)",
+                            {
+                                {RPCResult::Type::OBJ, "algo", "",
+                                    {
+                                        {RPCResult::Type::STR_HEX, "bits", "compact target"},
+                                        {RPCResult::Type::NUM, "difficulty", "difficulty"},
+                                    }},
+                            }},
+                        {RPCResult::Type::OBJ, "bvt_v16", "8.26.16 activation (height AND parent median time past)",
+                            {
+                                {RPCResult::Type::NUM, "height", "activation height"},
+                                {RPCResult::Type::NUM, "mtp_time", "activation median time past (UNIX time)"},
+                                {RPCResult::Type::BOOL, "active_for_next_block", "whether the next block follows the 8.26.16 rules"},
                             }},
                         {RPCResult::Type::NUM, "networkhashps", "The network hashes per second"},
                         {RPCResult::Type::NUM, "pooledtx", "The size of the mempool"},
@@ -562,6 +588,27 @@ static RPCHelpMan getmininginfo()
         }
     }
     obj.pushKV("difficulties", difficulties);
+
+    // BVT_V16: what the next block of each algorithm must meet, computed exactly the way the node checks it
+    if (tip) {
+        CBlockHeader next_header;
+        next_header.nTime = std::max<int64_t>(tip->GetMedianTimePast() + 1, TicksSinceEpoch<std::chrono::seconds>(GetAdjustedTime()));
+        UniValue next_work(UniValue::VOBJ);
+        for (int algo = 0; algo < NUM_ALGOS_IMPL; algo++) {
+            if (!IsAlgoActive(tip, consensusParams, algo)) continue;
+            const unsigned int bits = GetNextWorkRequired(tip, &next_header, consensusParams, algo);
+            UniValue w(UniValue::VOBJ);
+            w.pushKV("bits", strprintf("%08x", bits));
+            w.pushKV("difficulty", BvtDifficultyFromBits(bits));
+            next_work.pushKV(GetAlgoName(algo), w);
+        }
+        obj.pushKV("next_work", next_work);
+        UniValue v16(UniValue::VOBJ);
+        v16.pushKV("height", consensusParams.BvtV16Height);
+        v16.pushKV("mtp_time", consensusParams.BvtV16Time);
+        v16.pushKV("active_for_next_block", BvtV16Active(tip, consensusParams));
+        obj.pushKV("bvt_v16", v16);
+    }
     
     // Add per-algorithm network hashrates (BitVault specific)
     UniValue networkhashesps(UniValue::VOBJ);

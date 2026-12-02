@@ -156,6 +156,9 @@ public:
         std::unordered_map<Consensus::DeploymentPos, VersionBitsParameters> version_bits_parameters{};
         std::unordered_map<Consensus::BuriedDeployment, int> activation_heights{};
         bool fastprune{false};
+        std::optional<int> bvt_v16_height{};     // BVT_V16 (regtest-only): -bvtv16height
+        std::optional<int64_t> bvt_v16_time{};   // BVT_V16 (regtest-only): -bvtv16time
+        bool bvt_real_pow{false};                // BVT_V16 (regtest-only): -bvtrealpow
     };
 
     static std::unique_ptr<const CChainParams> RegTest(const RegTestOptions& options);
