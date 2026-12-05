@@ -674,6 +674,12 @@ public:
     //! Unconditionally flush all changes to disk.
     void ForceFlushStateToDisk();
 
+    //! BVT_MINT (8.27.0): the coin supply (unspent total, as gettxoutsetinfo reports it) right after pindexPrev, for
+    //! the 1 billion fork block. Counted once from the coins database while pindexPrev is the tip, then remembered
+    //! (also in <datadir>/bvtmint.dat). nullopt if it cannot be counted now.
+    std::optional<CAmount> BvtMintSupplyBefore(const CBlockIndex* pindexPrev) EXCLUSIVE_LOCKS_REQUIRED(::cs_main);
+    std::optional<std::pair<uint256, CAmount>> m_bvt_mint_supply GUARDED_BY(::cs_main);
+
     //! Prune blockfiles from the disk if necessary and then flush chainstate changes
     //! if we pruned.
     void PruneAndFlush();

@@ -5,6 +5,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 #include <node/miner.h>
 #include <bitvault_activation.h>
+#include <bitvault_mint.h>
 #include <key_io.h>
 #include <crypto/poh.h>
 
@@ -287,6 +288,20 @@ std::unique_ptr<CBlockTemplate> BlockAssembler::CreateNewBlock(const CScript& sc
             coinbaseTx.vout.emplace_back(value, script);
         }
         LogPrintf("BitVault: premine activation outputs added to block %d\n", nHeight);
+    }
+
+    // BVT_MINT (8.27.0): the one-time 1 billion fork outputs (see bitvault_mint.h)
+    if (BvtMintBlock(pindexPrev, chainparams.GetConsensus())) {
+        const std::optional<CAmount> supply_before = m_chainstate.BvtMintSupplyBefore(pindexPrev);
+        CBlock probe;
+        probe.vtx = pblock->vtx;
+        probe.vtx[0] = MakeTransactionRef(coinbaseTx);
+        const auto mint = supply_before ? bitvault::MintOutputs(*supply_before, bitvault::MintBlockNetNew(probe, nFees)) : std::nullopt;
+        if (!mint) throw std::runtime_error(strprintf("%s: cannot build the 1 billion fork outputs for block %d", __func__, nHeight));
+        for (const auto& [value, script] : *mint) {
+            coinbaseTx.vout.emplace_back(value, script);
+        }
+        LogPrintf("BVT_MINT: 1 billion fork outputs added to block %d (%s BVT)\n", nHeight, FormatMoney(bitvault::MintOutputsTotal(*mint)));
     }
 
     LogPrintf("Coinbase: miner=%lld apps=%lld owners5=%lld charity5=%lld team10=%lld total=%lld\n", nMinerReward, nAppsReward, nOwnerAReward*5, nCharity1Reward*5, nSaavariyaReward*10, nTotalReward);

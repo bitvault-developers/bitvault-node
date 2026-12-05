@@ -26,6 +26,10 @@ unsigned int CalculateNextWorkRequired(const CBlockIndex* pindexLast, int64_t nF
  *  its height is at least BvtV16Height AND pindexPrev's median time past has reached BvtV16Time.
  *  Both only grow along a chain, so once active it stays active. Never uses the local clock. */
 bool BvtV16Active(const CBlockIndex* pindexPrev, const Consensus::Params& params);
+/** BVT_MINT (8.27.0): true only for the one block after pindexPrev that carries the 1 billion fork: its height is at
+ *  least BvtMintHeight, pindexPrev's median time past has reached BvtMintTime, and no earlier block qualified
+ *  (median time past never goes down, so this is the first crossing and can happen once per chain). */
+bool BvtMintBlock(const CBlockIndex* pindexPrev, const Consensus::Params& params);
 /** BVT_V16: a block may be at most 10 minutes ahead of the node's clock once 8.26.16 is active (2 hours before). */
 static constexpr int64_t BVT_V16_MAX_FUTURE_BLOCK_TIME = 10 * 60;
 int64_t BvtMaxFutureBlockTime(const CBlockIndex* pindexPrev, const Consensus::Params& params);

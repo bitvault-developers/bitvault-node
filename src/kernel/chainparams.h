@@ -159,6 +159,8 @@ public:
         std::optional<int> bvt_v16_height{};     // BVT_V16 (regtest-only): -bvtv16height
         std::optional<int64_t> bvt_v16_time{};   // BVT_V16 (regtest-only): -bvtv16time
         bool bvt_real_pow{false};                // BVT_V16 (regtest-only): -bvtrealpow
+        std::optional<int> bvt_mint_height{};    // BVT_MINT (regtest-only): -bvtmintheight
+        std::optional<int64_t> bvt_mint_time{};  // BVT_MINT (regtest-only): -bvtminttime
     };
 
     static std::unique_ptr<const CChainParams> RegTest(const RegTestOptions& options);

@@ -120,6 +120,10 @@ public:
         // time past is >= 1796990400 (11 Dec 2026 12:00:00 UTC). Both conditions, never the local clock.
         consensus.BvtV16Height = 60000;
         consensus.BvtV16Time = 1796990400;
+        // BVT_MINT (8.27.0): the 1 billion fork in the first block with height >= 66,000 whose parent's median time
+        // past is >= 1797249600 (14 Dec 2026 12:00:00 UTC). Both conditions, never the local clock.
+        consensus.BvtMintHeight = 66000;
+        consensus.BvtMintTime = 1797249600;
 
         // ----- BITVAULT MAINNET ACTIVATION HEIGHTS -----
         consensus.BIP34Height = 1;
@@ -693,6 +697,8 @@ public:
         if (opts.bvt_v16_height) consensus.BvtV16Height = *opts.bvt_v16_height;   // BVT_V16
         if (opts.bvt_v16_time) consensus.BvtV16Time = *opts.bvt_v16_time;         // BVT_V16
         consensus.fBvtV16RealPow = opts.bvt_real_pow;                            // BVT_V16
+        if (opts.bvt_mint_height) consensus.BvtMintHeight = *opts.bvt_mint_height; // BVT_MINT
+        if (opts.bvt_mint_time) consensus.BvtMintTime = *opts.bvt_mint_time;       // BVT_MINT
         for (const auto& [dep, height] : opts.activation_heights) {
             switch (dep) {
             case Consensus::BuriedDeployment::DEPLOYMENT_SEGWIT:

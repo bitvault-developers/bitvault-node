@@ -15,7 +15,7 @@
 /* #undef CHAR_EQUALS_INT8 */
 
 /* Version Build */
-#define CLIENT_VERSION_BUILD 16
+#define CLIENT_VERSION_BUILD 0
 
 /* Version is release */
 #define CLIENT_VERSION_IS_RELEASE true
@@ -24,7 +24,7 @@
 #define CLIENT_VERSION_MAJOR 8
 
 /* Minor version */
-#define CLIENT_VERSION_MINOR 26
+#define CLIENT_VERSION_MINOR 27
 
 /* Copyright holder(s) before %s replacement */
 #define COPYRIGHT_HOLDERS "The %s developers"
@@ -356,7 +356,7 @@
 #define PACKAGE_NAME "BitVault Core"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "BitVault Core 8.26.16"
+#define PACKAGE_STRING "BitVault Core 8.27.0"
 
 /* Define to the one symbol short name of this package. */
 #define PACKAGE_TARNAME "bitvault"
@@ -365,7 +365,7 @@
 #define PACKAGE_URL "https://bitvault.org/"
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION "8.26.16"
+#define PACKAGE_VERSION "8.27.0"
 
 /* Define to necessary symbol if this constant uses a non-standard name on
    your system. */

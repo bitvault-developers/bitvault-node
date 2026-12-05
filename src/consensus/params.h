@@ -142,6 +142,10 @@ struct Params {
     int64_t BvtV16Time{std::numeric_limits<int64_t>::max()};
     /** BVT_V16 regtest only (-bvtrealpow): use the real 8.26.16 difficulty once active instead of the easy test difficulty. */
     bool fBvtV16RealPow{false};
+    /** BVT_MINT (8.27.0): the one-time 1 billion fork happens in exactly one block - the first block whose height is
+     *  >= BvtMintHeight AND whose parent's median time past is >= BvtMintTime (never the local clock). */
+    int BvtMintHeight{std::numeric_limits<int>::max()};
+    int64_t BvtMintTime{std::numeric_limits<int64_t>::max()};
     std::string bvtValidatorPubKey{}; // BVT_POW80: validator public key after the upgrade
     std::vector<CPubKey> authorities;
     std::chrono::seconds PowTargetSpacing() const

@@ -45,6 +45,8 @@ void ReadRegTestArgs(const ArgsManager& args, CChainParams::RegTestOptions& opti
     if (auto value = args.GetIntArg("-bvtv16height")) options.bvt_v16_height = static_cast<int>(*value);   // BVT_V16
     if (auto value = args.GetIntArg("-bvtv16time")) options.bvt_v16_time = *value;                        // BVT_V16
     if (auto value = args.GetBoolArg("-bvtrealpow")) options.bvt_real_pow = *value;                      // BVT_V16
+    if (auto value = args.GetIntArg("-bvtmintheight")) options.bvt_mint_height = static_cast<int>(*value); // BVT_MINT
+    if (auto value = args.GetIntArg("-bvtminttime")) options.bvt_mint_time = *value;                      // BVT_MINT
 
     for (const std::string& arg : args.GetArgs("-testactivationheight")) {
         const auto found{arg.find('@')};

@@ -412,6 +412,18 @@ bool BvtV16Active(const CBlockIndex* pindexPrev, const Consensus::Params& params
         && pindexPrev->GetMedianTimePast() >= params.BvtV16Time;
 }
 
+bool BvtMintBlock(const CBlockIndex* pindexPrev, const Consensus::Params& params)
+{
+    if (pindexPrev == nullptr || pindexPrev->nHeight + 1 < params.BvtMintHeight) return false;
+    if (pindexPrev->GetMedianTimePast() < params.BvtMintTime) return false;
+    // The block before this one must not have qualified already: either it was below the height floor, or its
+    // parent's median time past had not reached the time yet.
+    const CBlockIndex* pprev2 = pindexPrev->pprev;
+    if (pprev2 == nullptr) return true;
+    const bool prev_qualified = pindexPrev->nHeight >= params.BvtMintHeight && pprev2->GetMedianTimePast() >= params.BvtMintTime;
+    return !prev_qualified;
+}
+
 int64_t BvtMaxFutureBlockTime(const CBlockIndex* pindexPrev, const Consensus::Params& params)
 {
     return BvtV16Active(pindexPrev, params) ? BVT_V16_MAX_FUTURE_BLOCK_TIME : MAX_FUTURE_BLOCK_TIME;

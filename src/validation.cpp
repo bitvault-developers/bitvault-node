@@ -5,6 +5,7 @@
 #include <validation.h>
 #include <bitvault_validator.h>
 #include <bitvault_activation.h>
+#include <bitvault_mint.h>
 #include <bitvault_features.h>
 #include <crypto/poh.h>
 #include <pubkey.h>
@@ -58,6 +59,7 @@
 #include <util/fs_helpers.h>
 #include <util/hasher.h>
 #include <util/moneystr.h>
+#include <fstream> // BVT_MINT
 #include <util/rbf.h>
 #include <util/signalinterrupt.h>
 #include <util/strencodings.h>
@@ -2624,8 +2626,29 @@ bool Chainstate::ConnectBlock(const CBlock& block, BlockValidationState& state, 
         premineAllowance = bitvault::PremineActivationTotal();
         LogPrintf("BitVault: premine activation validated at height %d\n", pindex->nHeight);
     }
-    if (block.vtx[0]->GetValueOut() > blockReward + premineAllowance) {
-        LogPrintf("ERROR: ConnectBlock(): coinbase pays too much (actual=%d vs limit=%d)\n", block.vtx[0]->GetValueOut(), blockReward + premineAllowance);
+    // BVT_MINT (8.27.0): the one-time 1 billion fork (see bitvault_mint.h). Every other block is unchanged.
+    CAmount mintAllowance = 0;
+    if (BvtMintBlock(pindex->pprev, params.GetConsensus())) {
+        const std::optional<CAmount> supply_before = BvtMintSupplyBefore(pindex->pprev);
+        if (!supply_before) {
+            // Not a judgement on the block: this node cannot count the supply right now. Do not mark it invalid.
+            LogPrintf("ERROR: ConnectBlock(): cannot count the coin supply before the 1 billion fork block %d\n", pindex->nHeight);
+            return state.Error("bvt-mint-supply-unknown");
+        }
+        const CAmount net_new = bitvault::MintBlockNetNew(block, nFees);
+        const auto mint = bitvault::MintOutputs(*supply_before, net_new);
+        if (!mint || !bitvault::CoinbasePaysMint(*block.vtx[0], *mint)) {
+            LogPrintf("ERROR: ConnectBlock(): 1 billion fork block %d does not pay the required outputs (supply before %s, block net new %s)\n",
+                      pindex->nHeight, FormatMoney(*supply_before), FormatMoney(net_new));
+            return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-mint");
+        }
+        mintAllowance = bitvault::MintOutputsTotal(*mint);
+        LogPrintf("BVT_MINT: 1 billion fork at height %d: supply before %s + block net new %s + minted %s = %s BVT\n",
+                  pindex->nHeight, FormatMoney(*supply_before), FormatMoney(net_new), FormatMoney(mintAllowance),
+                  FormatMoney(*supply_before + net_new + mintAllowance));
+    }
+    if (block.vtx[0]->GetValueOut() > blockReward + premineAllowance + mintAllowance) {
+        LogPrintf("ERROR: ConnectBlock(): coinbase pays too much (actual=%d vs limit=%d)\n", block.vtx[0]->GetValueOut(), blockReward + premineAllowance + mintAllowance);
         return state.Invalid(BlockValidationResult::BLOCK_CONSENSUS, "bad-cb-amount");
     }
 
@@ -2928,6 +2951,38 @@ void Chainstate::ForceFlushStateToDisk()
     if (!this->FlushStateToDisk(state, FlushStateMode::ALWAYS)) {
         LogPrintf("%s: failed to flush state (%s)\n", __func__, state.ToString());
     }
+}
+
+std::optional<CAmount> Chainstate::BvtMintSupplyBefore(const CBlockIndex* pindexPrev)
+{
+    AssertLockHeld(::cs_main);
+    if (!pindexPrev) return std::nullopt;
+    const uint256 key = pindexPrev->GetBlockHash();
+    if (m_bvt_mint_supply && m_bvt_mint_supply->first == key) return m_bvt_mint_supply->second;
+    const fs::path file = m_chainman.m_options.datadir / "bvtmint.dat";
+    {
+        std::ifstream in{file};
+        std::string hash;
+        int64_t amount;
+        while (in >> hash >> amount) {
+            if (hash == key.GetHex()) {
+                m_bvt_mint_supply = std::make_pair(key, CAmount{amount});
+                return amount;
+            }
+        }
+    }
+    if (CoinsTip().GetBestBlock() != key) return std::nullopt;
+    ForceFlushStateToDisk();
+    const auto stats = kernel::ComputeUTXOStats(kernel::CoinStatsHashType::NONE, &CoinsDB(), m_blockman);
+    if (!stats || !stats->total_amount || stats->hashBlock != key) return std::nullopt;
+    const CAmount total = *stats->total_amount;
+    m_bvt_mint_supply = std::make_pair(key, total);
+    {
+        std::ofstream out{file, std::ios::app};
+        out << key.GetHex() << " " << total << "\n";
+    }
+    LogPrintf("BVT_MINT: coin supply after block %d (%s) = %s BVT\n", pindexPrev->nHeight, key.GetHex(), FormatMoney(total));
+    return total;
 }
 
 void Chainstate::PruneAndFlush()

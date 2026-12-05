@@ -5,6 +5,7 @@
 #include <key.h>
 #include <chain.h>
 #include <chainparams.h>
+#include <bitvault_mint.h>
 #include <common/system.h>
 #include <consensus/amount.h>
 #include <consensus/consensus.h>
@@ -547,6 +548,12 @@ static RPCHelpMan getmininginfo()
                                 {RPCResult::Type::NUM, "mtp_time", "activation median time past (UNIX time)"},
                                 {RPCResult::Type::BOOL, "active_for_next_block", "whether the next block follows the 8.26.16 rules"},
                             }},
+                        {RPCResult::Type::OBJ, "bvt_mint", "8.27.0 1 billion fork (height AND parent median time past, one block only)",
+                            {
+                                {RPCResult::Type::NUM, "height", "earliest fork height"},
+                                {RPCResult::Type::NUM, "mtp_time", "fork median time past (UNIX time)"},
+                                {RPCResult::Type::BOOL, "next_block_is_fork", "whether the next block is the 1 billion fork block"},
+                            }},
                         {RPCResult::Type::NUM, "networkhashps", "The network hashes per second"},
                         {RPCResult::Type::NUM, "pooledtx", "The size of the mempool"},
                         {RPCResult::Type::STR, "chain", "current network name (main, test, signet, regtest)"},
@@ -608,6 +615,11 @@ static RPCHelpMan getmininginfo()
         v16.pushKV("mtp_time", consensusParams.BvtV16Time);
         v16.pushKV("active_for_next_block", BvtV16Active(tip, consensusParams));
         obj.pushKV("bvt_v16", v16);
+        UniValue mint(UniValue::VOBJ);
+        mint.pushKV("height", consensusParams.BvtMintHeight);
+        mint.pushKV("mtp_time", consensusParams.BvtMintTime);
+        mint.pushKV("next_block_is_fork", BvtMintBlock(tip, consensusParams));
+        obj.pushKV("bvt_mint", mint);
     }
     
     // Add per-algorithm network hashrates (BitVault specific)
@@ -802,6 +814,14 @@ static RPCHelpMan getblocktemplate()
                     {RPCResult::Type::STR_HEX, "key", "values must be in the coinbase (keys may be ignored)"},
                 }},
                 {RPCResult::Type::NUM, "coinbasevalue", "maximum allowable input to coinbase transaction, including the generation award and transaction fees (in satoshis)"},
+                {RPCResult::Type::ARR, "bvt_mint_outputs", /*optional=*/true, "BVT_MINT (8.27.0): only on the 1 billion fork block - outputs its coinbase must also pay",
+                    {
+                        {RPCResult::Type::OBJ, "", "",
+                        {
+                            {RPCResult::Type::STR_HEX, "scriptPubKey", "output script"},
+                            {RPCResult::Type::NUM, "value", "amount in satoshis"},
+                        }},
+                    }},
                 {RPCResult::Type::STR, "longpollid", "an id to include with a request to longpoll on an update to this template"},
                 {RPCResult::Type::STR, "target", "The hash target"},
                 {RPCResult::Type::NUM_TIME, "mintime", "The minimum timestamp appropriate for the next block time, expressed in " + UNIX_EPOCH_TIME},
@@ -1135,6 +1155,18 @@ static RPCHelpMan getblocktemplate()
     result.pushKV("transactions", transactions);
     result.pushKV("coinbaseaux", aux);
     result.pushKV("coinbasevalue", (int64_t)pblock->vtx[0]->vout[0].nValue);
+    // BVT_MINT (8.27.0): the 1 billion fork block must also pay these outputs (the node's own blocks already do).
+    if (BvtMintBlock(pindexPrev, consensusParams)) {
+        UniValue mint(UniValue::VARR);
+        for (const CTxOut& out : pblock->vtx[0]->vout) {
+            if (!bitvault::IsMintScript(out.scriptPubKey)) continue;
+            UniValue o(UniValue::VOBJ);
+            o.pushKV("scriptPubKey", HexStr(out.scriptPubKey));
+            o.pushKV("value", out.nValue);
+            mint.push_back(o);
+        }
+        result.pushKV("bvt_mint_outputs", mint);
+    }
     result.pushKV("longpollid", active_chain.Tip()->GetBlockHash().GetHex() + ToString(nTransactionsUpdatedLast));
     result.pushKV("target", hashTarget.GetHex());
     result.pushKV("mintime", (int64_t)pindexPrev->GetMedianTimePast()+1);
